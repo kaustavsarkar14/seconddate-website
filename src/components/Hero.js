@@ -11,6 +11,7 @@ import { PLAY_STORE_URL } from "../constants";
 import BlindStage from "./hero/BlindStage";
 import FloatingIcons from "./FloatingIcons";
 import AppStorePreRegister from "./AppStorePreRegister";
+import { MaskIcon } from "./MaskIcon";
 
 /* -------------------------------
    Animation Variants
@@ -133,8 +134,25 @@ const Hero = () => {
             </span>
           </h1>
 
+          {/* Stranger chat (separate app at strangerdates.com): dark pill with a light running around its border */}
+          <motion.div variants={fadeUp(1.35)} className="mt-[clamp(18px,3.4svh,40px)]">
+            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="transform-gpu">
+              <a
+                href="https://strangerdates.com"
+                className="sc-cta relative isolate inline-flex rounded-full p-[2px] overflow-hidden w-[236px] md:w-[290px] short:w-[min(336px,90vw)]"
+              >
+                <span aria-hidden="true" className="sc-cta-light" />
+                <span className="relative inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-[#141016] text-white font-bold text-base md:text-xl short:text-[15px] py-3 md:py-4 short:py-2.5">
+                  <MaskIcon className="w-9 h-[18px] md:w-11 md:h-[22px] sc-cta-mask" />
+                  Chat with Stranger
+                  <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse" />
+                </span>
+              </a>
+            </motion.div>
+          </motion.div>
+
           {/* CTAs: Play Store (live) + App Store (coming soon popup), stacked; side by side on short screens */}
-          <motion.div variants={fadeUp(1.5)} className="mt-[clamp(18px,3.4svh,40px)] flex flex-col short:flex-row shortdesk:flex-row items-center gap-[clamp(8px,1.4svh,14px)] short:gap-2">
+          <motion.div variants={fadeUp(1.5)} className="mt-[clamp(10px,1.8svh,18px)] flex flex-col short:flex-row shortdesk:flex-row items-center gap-[clamp(8px,1.4svh,14px)] short:gap-2">
             <div className="relative">
               {/* Glow sits behind the button as its own layer (no box-shadow on the animated element → iOS safe) */}
               <div aria-hidden="true" className="absolute -inset-5 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.55),rgba(255,255,255,0.12),transparent)] hero-breathe pointer-events-none" />

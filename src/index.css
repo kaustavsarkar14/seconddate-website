@@ -143,3 +143,22 @@
   }
   .float-lane { display: none; }
 }
+
+/* Hero "Chat with Stranger" button: a bright arc orbiting the border */
+.sc-cta { box-shadow: 0 10px 34px -10px rgba(20, 0, 10, 0.55); }
+.sc-cta-light {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 420px;
+  height: 420px;
+  margin: -210px 0 0 -210px;
+  background: conic-gradient(from 0deg, rgba(255, 255, 255, 0.12) 0deg, rgba(255, 255, 255, 0.12) 200deg, #ff9f43 260deg, #fff 300deg, #ff356e 330deg, rgba(255, 255, 255, 0.12) 360deg);
+  animation: hero-spin 2.8s linear infinite;
+}
+.sc-cta-mask { animation: sc-mask-bob 2.4s ease-in-out infinite; }
+@keyframes sc-mask-bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-2px) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sc-cta-light, .sc-cta-mask { animation: none !important; }
+}
