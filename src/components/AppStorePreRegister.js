@@ -21,8 +21,43 @@ const SPARKS = [
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-// Indian mobile number (10 digits, starts with 6-9); stored with the +91 prefix
-const MOBILE_RE = /^[6-9]\d{9}$/;
+
+// WhatsApp country codes. India is the default. `re` checks the national number (digits only,
+// without the country code or a leading trunk 0); stored as "+<dial><number>".
+const COUNTRIES = [
+  { id: "IN", name: "India", flag: "🇮🇳", dial: "91", re: /^[6-9]\d{9}$/ },
+  { id: "BD", name: "Bangladesh", flag: "🇧🇩", dial: "880", re: /^1[3-9]\d{8}$/ },
+  { id: "NP", name: "Nepal", flag: "🇳🇵", dial: "977", re: /^9\d{9}$/ },
+  { id: "AE", name: "UAE", flag: "🇦🇪", dial: "971", re: /^5\d{8}$/ },
+  { id: "SA", name: "Saudi Arabia", flag: "🇸🇦", dial: "966", re: /^5\d{8}$/ },
+  { id: "QA", name: "Qatar", flag: "🇶🇦", dial: "974", re: /^\d{8}$/ },
+  { id: "KW", name: "Kuwait", flag: "🇰🇼", dial: "965", re: /^\d{8}$/ },
+  { id: "OM", name: "Oman", flag: "🇴🇲", dial: "968", re: /^\d{8}$/ },
+  { id: "BH", name: "Bahrain", flag: "🇧🇭", dial: "973", re: /^\d{8}$/ },
+  { id: "MY", name: "Malaysia", flag: "🇲🇾", dial: "60", re: /^1\d{8,9}$/ },
+  { id: "SG", name: "Singapore", flag: "🇸🇬", dial: "65", re: /^[89]\d{7}$/ },
+  { id: "GB", name: "United Kingdom", flag: "🇬🇧", dial: "44", re: /^7\d{9}$/ },
+  { id: "US", name: "USA / Canada", flag: "🇺🇸", dial: "1", re: /^[2-9]\d{9}$/ },
+  { id: "AU", name: "Australia", flag: "🇦🇺", dial: "61", re: /^4\d{8}$/ },
+];
+const byId = Object.fromEntries(COUNTRIES.map((c) => [c.id, c]));
+
+/** Digits of the national number: drops a pasted "+<dial>" / "<dial>" prefix and a trunk 0. */
+const nationalDigits = (raw, c) => {
+  const d = raw.replace(/\D/g, "");
+  if (d.startsWith(c.dial) && c.re.test(d.slice(c.dial.length))) return d.slice(c.dial.length);
+  return d.replace(/^0+/, "");
+};
+
+// Where the visitor came from (e.g. ?utm_source=strangerdates), saved with the sign-up.
+const sourceFromUrl = () => {
+  try {
+    const v = new URLSearchParams(window.location.search).get("utm_source") || "";
+    return /^[a-z0-9_.-]{1,40}$/i.test(v) ? v.toLowerCase() : "";
+  } catch {
+    return "";
+  }
+};
 
 const inputClass =
   "w-full h-12 px-4 rounded-2xl bg-white/[0.06] border border-white/10 text-base text-white placeholder:text-white/35 outline-none transition-colors focus:border-[#ff356e] focus:bg-white/[0.08]";
@@ -34,6 +69,8 @@ const PreRegisterForm = ({ onClose }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
+  const [country, setCountry] = useState("IN");
+  const cc = byId[country];
   const [status, setStatus] = useState("idle"); // idle | saving | done
   const [error, setError] = useState("");
 
@@ -46,13 +83,20 @@ const PreRegisterForm = ({ onClose }) => {
     if (cleanName.length > 80) return setError("That name is a bit long. Try a shorter one.");
     if (!EMAIL_RE.test(cleanEmail) || cleanEmail.length > 254) return setError("Please enter a valid email address.");
     // Accept pasted numbers like "+91 98765-43210" or "098765 43210"
-    const digits = whatsapp.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
-    if (!MOBILE_RE.test(digits)) return setError("Please enter a valid 10-digit WhatsApp number.");
+    const digits = nationalDigits(whatsapp, cc);
+    if (!cc.re.test(digits)) return setError(`Please enter a valid ${cc.name} WhatsApp number.`);
 
     setError("");
     setStatus("saving");
     try {
-      await savePreRegistration({ name: cleanName, email: cleanEmail, whatsapp: `+91${digits}` });
+      const source = sourceFromUrl();
+      await savePreRegistration({
+        name: cleanName,
+        email: cleanEmail,
+        whatsapp: `+${cc.dial}${digits}`,
+        country: cc.id,
+        ...(source ? { source } : {}),
+      });
       setName(cleanName);
       setEmail(cleanEmail);
       setStatus("done");
@@ -105,22 +149,41 @@ const PreRegisterForm = ({ onClose }) => {
             className={inputClass}
           />
           <label htmlFor="prereg-whatsapp" className="sr-only">WhatsApp number</label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base text-white/60 pointer-events-none">
-              +91
-            </span>
-            {/* "+91" is already shown as the prefix, so a pasted "+91 …" is stripped */}
+          <div className="flex gap-2">
+            <label htmlFor="prereg-country" className="sr-only">Country code</label>
+            <div className="relative shrink-0">
+              {/* Native select: the phone's own picker, easy to use with one hand */}
+              <select
+                id="prereg-country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                disabled={status === "saving"}
+                className={`${inputClass} !w-[6.75rem] appearance-none pl-3 pr-7 cursor-pointer !text-transparent`}
+              >
+                {COUNTRIES.map((c) => (
+                  <option key={c.id} value={c.id} className="bg-[#141014] text-white">
+                    {c.flag} +{c.dial} {c.name}
+                  </option>
+                ))}
+              </select>
+              {/* Closed select shows just the flag and code */}
+              <span className="pointer-events-none absolute inset-y-0 left-0 right-6 flex items-center gap-1.5 pl-3 text-base text-white">
+                <span>{cc.flag}</span>
+                <span className="text-white/80">+{cc.dial}</span>
+              </span>
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-white/50">▼</span>
+            </div>
             <input
               id="prereg-whatsapp"
               type="tel"
               inputMode="numeric"
               autoComplete="tel-national"
               placeholder="WhatsApp number"
-              maxLength={16}
+              maxLength={18}
               value={whatsapp}
-              onChange={(e) => setWhatsapp(e.target.value.replace(/^\s*\+91[\s-]*/, ""))}
+              onChange={(e) => setWhatsapp(e.target.value)}
               disabled={status === "saving"}
-              className={`${inputClass} pl-[3.25rem]`}
+              className={`${inputClass} min-w-0 flex-1`}
             />
           </div>
 
@@ -304,6 +367,16 @@ const PreRegisterModal = ({ open, onClose }) => {
 const AppStorePreRegister = ({ className = "" }) => {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+
+  // Links like seconddate.in/?prereg=ios (from StrangerDates on iPhone) open the form right away.
+  // The flag is then dropped from the address so a refresh or a shared link doesn't reopen it.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("prereg") !== "ios") return;
+    setOpen(true);
+    url.searchParams.delete("prereg");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
 
   return (
     <>
