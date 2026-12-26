@@ -368,12 +368,11 @@ const AppStorePreRegister = ({ className = "" }) => {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
 
-  // Links like seconddate.in/?prereg=ios (from StrangerDates on iPhone) open the form right away.
-  // The flag is then dropped from the address so a refresh or a shared link doesn't reopen it.
+  // Links like seconddate.in/?prereg=ios (from StrangerDates on iPhone) no longer open the form by
+  // themselves: visitors tap the App Store button. The old flag is just dropped from the address.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("prereg") !== "ios") return;
-    setOpen(true);
     url.searchParams.delete("prereg");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, []);
